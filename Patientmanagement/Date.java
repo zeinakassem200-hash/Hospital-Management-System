@@ -1,27 +1,36 @@
-
+ // maybe split into a date parser class and a date class
 public class Date implements Comparable<Date>{
-int day;
-int month;
-int year;
+String date;
+public int day;
+public int month;
+public int year;
+
 Date(String date){
-        if (dateStr == null || dateStr.isBlank()) {
+        if (date == null || date.isBlank()) {
             throw new IllegalArgumentException("Date string cannot be null or blank");
         }
 
-        String[] parts = dateStr.trim().split("/");
+        String[] parts = date.trim().split("/");
         if (parts.length != 3) {
-            throw new IllegalArgumentException("Expected format MM/dd/yyyy, got: " + dateStr);
+            throw new IllegalArgumentException("Expected format dd/MM/yyyy, got: " + date);
         }
-
+        try{
+        this.date=date.trim();
         int first = Integer.parseInt(parts[0].trim());
         int second = Integer.parseInt(parts[1].trim());
         int parsedYear = Integer.parseInt(parts[2].trim());
-
         this.day = first;
         this.month = second;
-        this.year = parsedYear;
+        this.year = parsedYear;} 
+        catch(Exception  e){
+          System.err.println(e.getMessage());
+        }
      }
-     @Override
+     
+    public String getDate(){
+        return this.date;
+    }
+    @Override
     public int compareTo(Date other) {
         if (other == null) return 1;
 

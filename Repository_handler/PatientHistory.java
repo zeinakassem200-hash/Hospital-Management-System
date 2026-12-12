@@ -11,7 +11,7 @@ class PatientHistoryFile{
      private static PatientHistoryFile patienthistoryinstance;
      private String file;
      private ArrayList<History> history; 
-     private PatientInfoFile(String file){
+     private PatienHistoryFile(String file){
       this.file=file;
      }
 public static void getInstance(){

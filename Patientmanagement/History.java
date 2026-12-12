@@ -24,7 +24,28 @@ class History {
         this.diagnosis=builder.diagnosis;
         this.note=builder.note;
     }
-
+    public String getNote(){
+        return note;
+    }
+    public String getDiagnosis(){
+        return diagnosis;
+    }
+    public boolean setNote(String s){
+        note=s;
+        return true;
+    }
+    public boolean addNote(String s){
+        this.note=this.note + "\n" + s;
+        return true;
+    }
+    public boolean setDiagnosis(String d){
+        diagnosis=d;
+        return true;
+    }
+    public boolean addDiagnosis(String d){
+        this.diagnosis=this.diagnosis+"\n" + d;
+        return true;
+    }
     public boolean addAllergy(String allergy) {
         if (allergy == null || allergy.isBlank()) {
             return false;
@@ -44,10 +65,13 @@ class History {
         return vitals;
     }
 
-    static class Builder {
+     static class Builder {
         private Set<String> allergies = new HashSet<>();
         private TreeSet<Appointment> appointments = new TreeSet<>();
-        private Vital vitals;
+        private Vitals vitals;
+        private String diagnosis; 
+        private String note;
+
 
         public Builder() {}
 
