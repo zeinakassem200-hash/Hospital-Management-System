@@ -3,12 +3,22 @@ import java.util.Objects;
 enum AppointmentStatus {             
     FOLLOWUP,
     CONSULTATION,
-    CHECKUP
+    CHECKUP,
+    public static AppointmentStatus fromString(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return AppointmentStatus.valueOf(raw.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            return null; 
+        }
+    }
 }
 class Appointment implements Comparable<Appointment> {
     private AppointmentStatus status ; 
     private Date date;
-    private String ID;
+    private String Id;
     static int counter;
     Doctor doctor;
 
@@ -17,7 +27,30 @@ class Appointment implements Comparable<Appointment> {
       this.date=new Date(date);
       this.doctor=doctor;
       counter+=1;
-      this.ID=Integer.toString(counter);
+      this.Id=Integer.toString(counter);
+    }
+    public String getId(){
+     return Id;
+    }
+    Public String getDate(){
+        return date.getDate();
+    }
+    public String getStatus(){
+        return status.toString();
+    }
+    public Doctor getDoctor(){
+        return doctor;
+    }
+    public boolean setDoctor(Doctor d){
+       doctor=d;
+       return true;
+    }
+    public boolean setStatus(String d){
+        status=AppointmentStatus.fromString(d);
+        return true;
+    }
+    public boolean setDate(String d){
+        date=new Date(d);
     }
     @Override
  public int compareTo(Appointment other) {
@@ -26,6 +59,6 @@ class Appointment implements Comparable<Appointment> {
             return dateComparison;
         }
 
-        return Integer.compare(Integer.parseInt(other.ID),(Integer.parseInt(this.ID));
+        return Integer.compare(Integer.parseInt(other.Id),Integer.parseInt(this.Id));
     }
 }

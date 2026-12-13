@@ -60,9 +60,19 @@ class History {
     public TreeSet<Appointment> getAppointments() {
         return appointments;
     }
+    public boolean setAppointments(TreeSet<Appointment> apts){
+        this.appointments=apts;
+        return true;
+
+    }
 
     public Vitals getVitals() {
         return vitals;
+    }
+    public boolean setVitals(Vitals v){
+            this.vitals=v;
+            return true;
+
     }
 
      static class Builder {

@@ -3,6 +3,6 @@ public abstract class PatientUpdate {
     public String phone;            // null = keep existing
     public String address;          // null = keep existing
     public Date dateOfBirth;        // null = keep existing
-    public String emergencyContact;
+    public String emergencyContact;}
 
  
