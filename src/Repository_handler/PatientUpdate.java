@@ -1,3 +1,5 @@
+package Repository_handler;
+import PatientHistory.Date;
 public abstract class PatientUpdate {
     public String name;             // null = keep existing
     public String phone;            // null = keep existing

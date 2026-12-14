@@ -1,20 +1,4 @@
- class bloodPressure{
-        int num;
-        int denum; 
-        bloodPressure(String s){
-
-            String[] parts=s.split("/");
-            try{
-            this.num=Integer.parseInt(parts[0].trim());
-            this.denum=Integer.parseInt(parts[1].trim());} 
-            catch(NumberFormatException e){
-                System.out.println("Invalid blood pressure , must be in the format n1/n2 ");
-            }
-        }
-       public String getBloodPressure(){
-          return num + "/" + denum;
-       }
-}
+package PatientHistory;
 public class Vitals{
     private bloodPressure bp;
     private Float temperature;               //using wrapper classes because if fields are missing i want json to process them as null
@@ -32,13 +16,25 @@ public class Vitals{
     public Float getTemperature(){
         return temperature;
     }
+    public boolean setTemperature(Float temp){
+           this.temperature=temp;
+           return true;
+    }
      public Float getOxygenPercentage(){
         return oxygenPercentage;
+    }
+    public boolean setOxygenPercentage(Float oxygenPercentage){
+        this.oxygenPercentage=oxygenPercentage;
+        return true;
     }
      public Integer getHeartRate(){
         return heartRate;
     }
-    public boolean setbloodPressure(String s){
+    public boolean  setHeartRate(Integer hr){
+     heartRate=hr;
+     return true;
+    }
+    public boolean setBloodPressure(String s){
         bp=new bloodPressure(s);
         return true;
     }
@@ -50,11 +46,11 @@ public class Vitals{
     Float temperature;               
     Float oxygenPercentage; 
     Integer heartRate;  
-    Builder(){
+    public Builder(){
 
     }
-    public Builder bp(bloodPressure bp){
-        this.bp=bp;
+    public Builder bp(String bp){
+        this.bp=new bloodPressure(bp);
         return this;
     }
     public Builder temperature(Float temperature){

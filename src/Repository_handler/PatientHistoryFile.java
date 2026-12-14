@@ -1,13 +1,14 @@
+package Repository_handler;
+import PatientHistory.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-
 import java.io.IOException;
+import java.lang.module.ModuleDescriptor;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,35 +16,40 @@ import java.util.Map;
 import java.util.TreeSet;
 
 class PatientHistoryFile {
-    private static PatientHistoryFile patienthistoryinstance;
+    private static PatientHistoryFile patientHistoryInstance;
+
+    private final VitalsUpdater vitalsUpdater;
+    private final AppointmentUpdater appointmentUpdater;
     private final String file;
     private final Map<String, History> records;
-    private final List<String> availableIds;
     private final ObjectMapper mapper;
-    private boolean dirty;           //used when doctor exits update panel to check if changes were made and if so sav to file
+    private boolean dirty;
+
     private PatientHistoryFile(String file) {
         this.file = file;
         this.records = new LinkedHashMap<>();
-        this.availableIds = new ArrayList<>();
         this.mapper = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+        this.vitalsUpdater = new VitalsUpdater(this.records);
+        this.appointmentUpdater = new AppointmentUpdater(this.records);
     }
 
     public static void createInstance() {
-        if (patienthistoryinstance == null) {
-            patienthistoryinstance = new PatientHistoryFile("patientshistory.json");
+        if (patientHistoryInstance == null) {
+            patientHistoryInstance = new PatientHistoryFile("patientshistory.json");
         }
     }
 
     public static PatientHistoryFile getInstance() {
-        if (patienthistoryinstance == null) {
+        if (patientHistoryInstance == null) {
             createInstance();
         }
-        return patienthistoryinstance;
+        return patientHistoryInstance;
     }
 
     public Map<String, History> getRecords() {
         return records;
     }
+
     public void updateDiagnosis(String patientId, String newDiagnosis) {
         History h = records.get(patientId);
         if (h != null) {
@@ -56,18 +62,100 @@ class PatientHistoryFile {
         History h = records.get(patientId);
         if (h != null && extraText != null && !extraText.isBlank()) {
             String current = h.getDiagnosis() != null ? h.getDiagnosis() : "";
-            String updated = current.isBlank() ? extraText : current + "; " + extraText;
-            h.addDiagnosis(updated);
+            String updated = current.isBlank() ? extraText.trim() : current + "; " + extraText.trim();
+            h.setDiagnosis(updated); // or h.addDiagnosis(updated) if that is your method name
             this.dirty = true;
         }
     }
 
-    public void updateVitals(String patientId, Vitals updatedVitals) {
+    public void updateNote(String patientId, String newNote) {
         History h = records.get(patientId);
         if (h != null) {
-            h.setVitals(updatedVitals);
+            h.setNote(newNote);
             this.dirty = true;
         }
+    }
+
+    public void appendNote(String patientId, String extraText) {
+        History h = records.get(patientId);
+        if (h != null && extraText != null && !extraText.isBlank()) {
+            String current = h.getNote() != null ? h.getNote() : "";
+            String updated = current.isBlank() ? extraText.trim() : current + "; " + extraText.trim();
+            h.setNote(updated); // or h.addNote(updated) if that is your method name
+            this.dirty = true;
+        }
+    }
+
+    public void setAllergies(String patientId, String[] allergies) {
+        History h = records.get(patientId);
+        if (h != null) {
+            h.setAllergies(allergies);
+            this.dirty = true;
+        }
+    }
+
+    public void addAllergies(String patientId, String[] allergies) {
+        History h = records.get(patientId);
+        if (h != null) {
+            h.addAllergies(allergies);
+            this.dirty = true;
+        }
+    }
+
+    public boolean updateHeartRate(String patientId, Integer hr) {
+        if (vitalsUpdater.updateHeartRate(patientId, hr)) {
+            this.dirty = true;
+            return true;
+        }
+        return false;
+    }
+
+    public boolean updateTemperature(String patientId, Float temp) {
+        if (vitalsUpdater.updateTemperature(patientId, temp)) {
+            this.dirty = true;
+            return true;
+        }
+        return false;
+    }
+
+    public boolean updateBloodPressure(String patientId, String bp) {
+        if (vitalsUpdater.updateBloodPressure(patientId, bp)) {
+            this.dirty = true;
+            return true;
+        }
+        return false;
+    }
+
+    public boolean updateOxygenPercentage(String patientId, Float oxygenPercentage) {
+        if (vitalsUpdater.updateOxygenPercentage(patientId, oxygenPercentage)) {
+            this.dirty = true;
+            return true;
+        }
+        return false;
+    }
+
+    public boolean updateAppointmentDoctor(String patientId, Doctor doctor, String apptId) {
+        if (appointmentUpdater.updateDoctor(patientId, doctor, apptId)) {
+            this.dirty = true;
+            return true;
+        }
+        return false;
+    }
+
+    public boolean updateAppointmentDate(String patientId, String date, String apptId) {
+        if (appointmentUpdater.updateDate(patientId, date, apptId)) {
+            this.dirty = true;
+            return true;
+        }
+        return false;
+    }
+
+    public boolean updateAppointmentStatus(String patientId, AppointmentStatus status, String apptId) {
+        if (appointmentUpdater.updateStatus(patientId, status, apptId)) {
+            this.dirty = true;
+            return true;
+        }
+        return false;
     }
 
     public void saveIfDirty() throws IOException {
@@ -76,6 +164,7 @@ class PatientHistoryFile {
             this.dirty = false;
         }
     }
+
     public void parsePatientFile() throws IOException {
         Path path = Path.of(this.file);
         if (!path.toFile().exists()) {
@@ -96,31 +185,37 @@ class PatientHistoryFile {
             h.setDiagnosis(body.path("diagnosis").asText(""));
             h.setNote(body.path("note").asText(""));
 
-            JsonNode vitalsNode = body.has("Vitals") ? body.path("Vitals") : body.path("vitals");
-            if (!vitalsNode.isMissingNode() && !vitalsNode.isNull()) {
-                Vitals vitals = new Vitals();
-                String bpRaw = vitalsNode.has("bloodPreesure")
-                        ? vitalsNode.path("bloodPreesure").asText("")
-                        : vitalsNode.path("blood pressure").asText("");
-                vitals.setBloodPressure(new bloodPreesure(bpRaw));
+           JsonNode vitalsNode = body.has("Vitals") ? body.path("Vitals") : body.path("vitals");
+if (!vitalsNode.isMissingNode() && !vitalsNode.isNull()) {
+    Vitals.Builder builder = new Vitals.Builder();
 
-                if (vitalsNode.hasNonNull("temperature")) {
-                    vitals.setTemperature(vitalsNode.get("temperature").asDouble());
-                }
-                if (vitalsNode.hasNonNull("oxygenPercentage")) {
-                    vitals.setOxygenPercentage(vitalsNode.get("oxygenPercentage").asInt());
-                }
-                JsonNode hrNode = vitalsNode.has("heartRate")
-                        ? vitalsNode.get("heartRate")
-                        : vitalsNode.get("heartrate");
-                if (hrNode != null && !hrNode.isNull()) {
-                    vitals.setHeartRate(hrNode.asInt());
-                }
-                h.setVitals(vitals);
-            }
+    String bpRaw = vitalsNode.has("bloodPreesure")
+            ? vitalsNode.path("bloodPreesure").asText("")
+            : vitalsNode.path("blood pressure").asText("");
+    if (!bpRaw.isEmpty()) {
+        builder.bp(bpRaw);
+    }
+
+    if (vitalsNode.hasNonNull("temperature")) {
+        builder.temperature((float) vitalsNode.get("temperature").asDouble());
+    }
+    if (vitalsNode.hasNonNull("oxygenPercentage")) {
+        builder.oxygenPercentage((float) vitalsNode.get("oxygenPercentage").asDouble());
+    }
+
+    JsonNode hrNode = vitalsNode.has("heartRate")
+            ? vitalsNode.get("heartRate")
+            : vitalsNode.get("heartrate");
+    if (hrNode != null && !hrNode.isNull()) {
+        builder.heartRate(hrNode.asInt());
+    }
+
+    h.setVitals(builder.build());
+}
+                
+            
 
             TreeSet<Appointment> appointmentList = new TreeSet<>();
-
             JsonNode apptsNode = body.path("Appointments");
             if (apptsNode.isArray()) {
                 for (JsonNode apptNode : apptsNode) {
@@ -130,21 +225,19 @@ class PatientHistoryFile {
                 appointmentList.add(toAppointment(apptsNode));
             }
             h.setAppointments(appointmentList);
-
             records.put(patientId, h);
-        }
-    }
+        }}
+    
 
-    private static Appointment toAppointment(JsonNode apptNode) {
-        String idVal = apptNode.has("Id") ? apptNode.path("Id").asText("") : apptNode.path("id").asText("");
-        String docVal = apptNode.has("Doctor") ? apptNode.path("Doctor").asText("") : apptNode.path("doctor").asText("");
-        AppointmentStatus status = AppointmentStatus.fromString(apptNode.path("status").asText(""));
-        Date apptDate = new Date(apptNode.path("date").asText(""));
+   private  Appointment toAppointment(JsonNode apptNode) {
+    String docVal = apptNode.has("Doctor")
+            ? apptNode.path("Doctor").asText("")
+            : apptNode.path("doctor").asText("");
+    AppointmentStatus status = AppointmentStatus.fromString(apptNode.path("status").asText(""));
+    Date apptDate = new Date(apptNode.path("date").asText(""));
 
-        Appointment appt = new Appointment(status, apptDate, new Doctor(docVal));
-
-        return appt;
-    }
+    return new Appointment(status, apptDate, new Doctor(docVal));
+}
 
     public void saveToFile() throws IOException {
         mapper.writeValue(Path.of(this.file).toFile(), toJsonNode());
@@ -169,8 +262,8 @@ class PatientHistoryFile {
             Vitals vitals = history.getVitals();
             if (vitals != null) {
                 ObjectNode vitalsNode = mapper.createObjectNode();
-                bloodPreesure bp = vitals.getBloodPressure();
-                vitalsNode.put("bloodPreesure", bp != null && bp.getReading() != null ? bp.getReading() : "");
+                String bp = vitals.getBloodPressure();
+                vitalsNode.put("bloodPreesure", bp != null? bp: "");
 
                 if (vitals.getTemperature() != null) {
                     vitalsNode.put("temperature", vitals.getTemperature());
@@ -208,8 +301,8 @@ class PatientHistoryFile {
                     apptNode.put("Id", appt.getId() != null ? appt.getId() : "");
                     apptNode.put("status", appt.getStatus() != null ? appt.getStatus() : "");
 
-                    date apptDate = appt.getDate();
-                    apptNode.put("date", apptDate != null && apptDate.getRawDate() != null ? apptDate.getRawDate() : "");
+                  
+                    apptNode.put("date", appt.getDate() != null ? appt.getDate() : "");
 
                     Doctor doctor = appt.getDoctor();
                     apptNode.put("Doctor", doctor != null && doctor.getName() != null ? doctor.getName() : "");
@@ -224,6 +317,4 @@ class PatientHistoryFile {
 
         return root;
     }
-     
-
 }

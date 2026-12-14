@@ -1,9 +1,15 @@
+package PatientHistory;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
-class History {                     
+
+public class History {                     
     private Set<String> allergies;
     private TreeSet<Appointment> appointments;
     private Vitals vitals;
@@ -11,7 +17,7 @@ class History {
     private String note;
 
     
-    History() {
+    public History() {
         this.allergies = new HashSet<>();     
         this.appointments = new TreeSet<>();
         this.vitals=null;
@@ -23,6 +29,13 @@ class History {
         this.vitals = builder.vitals;
         this.diagnosis=builder.diagnosis;
         this.note=builder.note;
+    }
+    public Appointment getAppointmentById(String Id){
+        for(Appointment apt:appointments){
+            if (apt.getId().equals(Id))
+                return apt;
+        }
+        return null;
     }
     public String getNote(){
         return note;
@@ -46,11 +59,24 @@ class History {
         this.diagnosis=this.diagnosis+"\n" + d;
         return true;
     }
-    public boolean addAllergy(String allergy) {
-        if (allergy == null || allergy.isBlank()) {
+    public boolean setAllergies(String[] allergies){
+        if(allergies==null)
+            return false;
+    this.allergies= Arrays.stream(allergies)
+    .filter(Objects::nonNull)
+    .map(s -> s.trim().toLowerCase(Locale.ROOT)) 
+    .collect(Collectors.toCollection(HashSet::new));;
+        return true;
+    }
+    public boolean addAllergies(String[] allergies) {
+        if (allergies == null) {
             return false;
         }
-        return allergies.add(allergy.toLowerCase().trim());
+        Arrays.stream(allergies)
+    .filter(Objects::nonNull)
+    .map(s -> s.trim().toLowerCase(Locale.ROOT))
+    .forEach(this.allergies::add); 
+    return true; 
     }
 
     public Set<String> getAllergies() {

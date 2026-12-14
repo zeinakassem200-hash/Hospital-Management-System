@@ -1,11 +1,12 @@
  // maybe split into a date parser class and a date class
+package PatientHistory;
 public class Date implements Comparable<Date>{
 String date;
 public int day;
 public int month;
 public int year;
 
-Date(String date){
+public Date(String date){
         if (date == null || date.isBlank()) {
             throw new IllegalArgumentException("Date string cannot be null or blank");
         }
