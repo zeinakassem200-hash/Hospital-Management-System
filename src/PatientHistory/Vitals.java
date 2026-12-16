@@ -47,7 +47,7 @@ public class Vitals{
     Float oxygenPercentage; 
     Integer heartRate;  
     public Builder(){
-
+     
     }
     public Builder bp(String bp){
         this.bp=new bloodPressure(bp);

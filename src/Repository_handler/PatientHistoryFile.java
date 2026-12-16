@@ -1,17 +1,17 @@
 package Repository_handler;
+
 import PatientHistory.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import java.io.IOException;
-import java.lang.module.ModuleDescriptor;
+import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 
@@ -50,6 +50,42 @@ class PatientHistoryFile {
         return records;
     }
 
+    public boolean isDirty() {
+        return dirty;
+    }
+
+    // --- Add & Remove Patient Records ---
+
+    public boolean addPatient(String patientId) {
+        if (patientId == null || patientId.isBlank() || records.containsKey(patientId)) {
+            return false;
+        }
+        records.put(patientId, new History());
+        this.dirty = true;
+        return true;
+    }
+
+    public boolean removePatient(String patientId) {
+        if (patientId == null || patientId.isBlank()) {
+            return false;
+        }
+        if (records.remove(patientId) != null) {
+            this.dirty = true;
+            return true;
+        }
+        return false;
+    }
+
+    public boolean hasPatient(String patientId) {
+        return patientId != null && records.containsKey(patientId);
+    }
+
+    public History getHistory(String patientId) {
+        return patientId != null ? records.get(patientId) : null;
+    }
+
+    
+
     public void updateDiagnosis(String patientId, String newDiagnosis) {
         History h = records.get(patientId);
         if (h != null) {
@@ -63,7 +99,7 @@ class PatientHistoryFile {
         if (h != null && extraText != null && !extraText.isBlank()) {
             String current = h.getDiagnosis() != null ? h.getDiagnosis() : "";
             String updated = current.isBlank() ? extraText.trim() : current + "; " + extraText.trim();
-            h.setDiagnosis(updated); // or h.addDiagnosis(updated) if that is your method name
+            h.setDiagnosis(updated);
             this.dirty = true;
         }
     }
@@ -81,7 +117,7 @@ class PatientHistoryFile {
         if (h != null && extraText != null && !extraText.isBlank()) {
             String current = h.getNote() != null ? h.getNote() : "";
             String updated = current.isBlank() ? extraText.trim() : current + "; " + extraText.trim();
-            h.setNote(updated); // or h.addNote(updated) if that is your method name
+            h.setNote(updated);
             this.dirty = true;
         }
     }
@@ -100,6 +136,28 @@ class PatientHistoryFile {
             h.addAllergies(allergies);
             this.dirty = true;
         }
+    }
+
+    
+
+    public boolean updateVitals(String patientId, Integer hr, Float temp, String bp, Float oxygenPercentage) {
+        boolean anyUpdated = false;
+        if (hr != null && vitalsUpdater.updateHeartRate(patientId, hr)) {
+            anyUpdated = true;
+        }
+        if (temp != null && vitalsUpdater.updateTemperature(patientId, temp)) {
+            anyUpdated = true;
+        }
+        if (bp != null && vitalsUpdater.updateBloodPressure(patientId, bp)) {
+            anyUpdated = true;
+        }
+        if (oxygenPercentage != null && vitalsUpdater.updateOxygenPercentage(patientId, oxygenPercentage)) {
+            anyUpdated = true;
+        }
+        if (anyUpdated) {
+            this.dirty = true;
+        }
+        return anyUpdated;
     }
 
     public boolean updateHeartRate(String patientId, Integer hr) {
@@ -134,6 +192,43 @@ class PatientHistoryFile {
         return false;
     }
 
+    // --- Appointments ---
+
+    public boolean addAppointment(String patientId, Appointment appt) {
+        if (patientId == null || patientId.isBlank() || appt == null) {
+            return false;
+        }
+        History h = records.get(patientId);
+        if (h == null) {
+            return false;
+        }
+        TreeSet<Appointment> appts = h.getAppointments();
+        if (appts == null) {
+            appts = new TreeSet<>();
+            h.setAppointments(appts);
+        }
+        boolean added = appts.add(appt);
+        if (added) {
+            this.dirty = true;
+        }
+        return added;
+    }
+
+    public boolean removeAppointment(String patientId, String apptId) {
+        if (patientId == null || apptId == null) {
+            return false;
+        }
+        History h = records.get(patientId);
+        if (h == null || h.getAppointments() == null) {
+            return false;
+        }
+        boolean removed = h.getAppointments().removeIf(a -> apptId.equals(a.getId()));
+        if (removed) {
+            this.dirty = true;
+        }
+        return removed;
+    }
+
     public boolean updateAppointmentDoctor(String patientId, Doctor doctor, String apptId) {
         if (appointmentUpdater.updateDoctor(patientId, doctor, apptId)) {
             this.dirty = true;
@@ -158,17 +253,36 @@ class PatientHistoryFile {
         return false;
     }
 
+    
+
     public void saveIfDirty() throws IOException {
         if (this.dirty) {
             saveToFile();
+        }
+    }
+
+    public void reloadFromFile() throws IOException {
+        parsePatientFile();
+    }
+
+    public boolean fileExists() {
+        return Files.exists(Path.of(this.file));
+    }
+
+    public boolean deleteFile() throws IOException {
+        boolean deleted = Files.deleteIfExists(Path.of(this.file));
+        if (deleted) {
+            records.clear();
             this.dirty = false;
         }
+        return deleted;
     }
 
     public void parsePatientFile() throws IOException {
         Path path = Path.of(this.file);
-        if (!path.toFile().exists()) {
+        if (!Files.exists(path)) {
             records.clear();
+            this.dirty = false;
             return;
         }
 
@@ -185,35 +299,33 @@ class PatientHistoryFile {
             h.setDiagnosis(body.path("diagnosis").asText(""));
             h.setNote(body.path("note").asText(""));
 
-           JsonNode vitalsNode = body.has("Vitals") ? body.path("Vitals") : body.path("vitals");
-if (!vitalsNode.isMissingNode() && !vitalsNode.isNull()) {
-    Vitals.Builder builder = new Vitals.Builder();
+            JsonNode vitalsNode = body.has("Vitals") ? body.path("Vitals") : body.path("vitals");
+            if (!vitalsNode.isMissingNode() && !vitalsNode.isNull()) {
+                Vitals.Builder builder = new Vitals.Builder();
 
-    String bpRaw = vitalsNode.has("bloodPreesure")
-            ? vitalsNode.path("bloodPreesure").asText("")
-            : vitalsNode.path("blood pressure").asText("");
-    if (!bpRaw.isEmpty()) {
-        builder.bp(bpRaw);
-    }
+                String bpRaw = vitalsNode.has("bloodPreesure")
+                        ? vitalsNode.path("bloodPreesure").asText("")
+                        : vitalsNode.path("blood pressure").asText("");
+                if (!bpRaw.isEmpty()) {
+                    builder.bp(bpRaw);
+                }
 
-    if (vitalsNode.hasNonNull("temperature")) {
-        builder.temperature((float) vitalsNode.get("temperature").asDouble());
-    }
-    if (vitalsNode.hasNonNull("oxygenPercentage")) {
-        builder.oxygenPercentage((float) vitalsNode.get("oxygenPercentage").asDouble());
-    }
+                if (vitalsNode.hasNonNull("temperature")) {
+                    builder.temperature((float) vitalsNode.get("temperature").asDouble());
+                }
+                if (vitalsNode.hasNonNull("oxygenPercentage")) {
+                    builder.oxygenPercentage((float) vitalsNode.get("oxygenPercentage").asDouble());
+                }
 
-    JsonNode hrNode = vitalsNode.has("heartRate")
-            ? vitalsNode.get("heartRate")
-            : vitalsNode.get("heartrate");
-    if (hrNode != null && !hrNode.isNull()) {
-        builder.heartRate(hrNode.asInt());
-    }
+                JsonNode hrNode = vitalsNode.has("heartRate")
+                        ? vitalsNode.get("heartRate")
+                        : vitalsNode.get("heartrate");
+                if (hrNode != null && !hrNode.isNull()) {
+                    builder.heartRate(hrNode.asInt());
+                }
 
-    h.setVitals(builder.build());
-}
-                
-            
+                h.setVitals(builder.build());
+            }
 
             TreeSet<Appointment> appointmentList = new TreeSet<>();
             JsonNode apptsNode = body.path("Appointments");
@@ -226,21 +338,30 @@ if (!vitalsNode.isMissingNode() && !vitalsNode.isNull()) {
             }
             h.setAppointments(appointmentList);
             records.put(patientId, h);
-        }}
-    
+        }
 
-   private  Appointment toAppointment(JsonNode apptNode) {
-    String docVal = apptNode.has("Doctor")
-            ? apptNode.path("Doctor").asText("")
-            : apptNode.path("doctor").asText("");
-    AppointmentStatus status = AppointmentStatus.fromString(apptNode.path("status").asText(""));
-    Date apptDate = new Date(apptNode.path("date").asText(""));
+        this.dirty = false;
+    }
 
-    return new Appointment(status, apptDate, new Doctor(docVal));
-}
+    private Appointment toAppointment(JsonNode apptNode) {
+        String id = apptNode.path("Id").asText("");
+        String docVal = apptNode.has("Doctor")
+                ? apptNode.path("Doctor").asText("")
+                : apptNode.path("doctor").asText("");
+        AppointmentStatus status = AppointmentStatus.fromString(apptNode.path("status").asText(""));
+        Date apptDate = new Date(apptNode.path("date").asText(""));
+
+        return new Appointment(id, status, apptDate, new Doctor(docVal));
+    }
 
     public void saveToFile() throws IOException {
-        mapper.writeValue(Path.of(this.file).toFile(), toJsonNode());
+        Path path = Path.of(this.file);
+        Path parent = path.toAbsolutePath().getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        mapper.writeValue(path.toFile(), toJsonNode());
+        this.dirty = false;
     }
 
     public ObjectNode toJsonNode() {
@@ -263,7 +384,7 @@ if (!vitalsNode.isMissingNode() && !vitalsNode.isNull()) {
             if (vitals != null) {
                 ObjectNode vitalsNode = mapper.createObjectNode();
                 String bp = vitals.getBloodPressure();
-                vitalsNode.put("bloodPreesure", bp != null? bp: "");
+                vitalsNode.put("bloodPreesure", bp != null ? bp : "");
 
                 if (vitals.getTemperature() != null) {
                     vitalsNode.put("temperature", vitals.getTemperature());
@@ -299,10 +420,10 @@ if (!vitalsNode.isMissingNode() && !vitalsNode.isNull()) {
                     }
                     ObjectNode apptNode = mapper.createObjectNode();
                     apptNode.put("Id", appt.getId() != null ? appt.getId() : "");
-                    apptNode.put("status", appt.getStatus() != null ? appt.getStatus() : "");
-
-                  
-                    apptNode.put("date", appt.getDate() != null ? appt.getDate() : "");
+                    apptNode.put("status", appt.getStatus() != null ? appt.getStatus().name() : "");
+                    apptNode.put("date", appt.getDate() != null && appt.getDate().getDate() != null
+                            ? appt.getDate().getDate()
+                            : "");
 
                     Doctor doctor = appt.getDoctor();
                     apptNode.put("Doctor", doctor != null && doctor.getName() != null ? doctor.getName() : "");

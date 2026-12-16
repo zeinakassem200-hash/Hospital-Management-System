@@ -1,6 +1,8 @@
 package Repository_handler;
+
 import PatientHistory.*;
 import org.json.JSONObject;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -11,27 +13,37 @@ import java.util.List;
 
 class PatientInfoFile {
     private static PatientInfoFile patientinfoinstance;
-    private final String source;
+    private final Path file;
+    private final String rawJson;
     private final boolean rawJsonString;
     private ArrayList<Patient> patients = new ArrayList<>();
     private boolean dirty = false;
 
-    // Constructor 1: file path
-    public PatientInfoFile(String filePath) {
-        this(filePath, false);
+    // Constructor 1: file Path
+    public PatientInfoFile(Path file) {
+        this(file, null, false);
     }
 
     // Constructor 2: raw JSON string when isRawJsonString == true
-    public PatientInfoFile(String sourceOrJson, boolean isRawJsonString) {
-        this.source = sourceOrJson;
+    public PatientInfoFile(String jsonContent, boolean isRawJsonString) {
+        this(null, jsonContent, isRawJsonString);
+    }
+
+    private PatientInfoFile(Path file, String rawJson, boolean isRawJsonString) {
+        this.file = file;
+        this.rawJson = rawJson;
         this.rawJsonString = isRawJsonString;
     }
 
     public static PatientInfoFile getInstance() {
         if (patientinfoinstance == null) {
-            patientinfoinstance = new PatientInfoFile("patientsInfo.json", false);
+            patientinfoinstance = new PatientInfoFile(Path.of("patientsInfo.json"));
         }
         return patientinfoinstance;
+    }
+
+    public Path getFile() {
+        return file;
     }
 
     public boolean isDirty() {
@@ -58,15 +70,14 @@ class PatientInfoFile {
     public List<Patient> loadPatientsInfo() throws IOException {
         String content;
         if (rawJsonString) {
-            content = source;
+            content = rawJson;
         } else {
-            Path path = Path.of(source);
-            if (!Files.exists(path)) {
+            if (file == null || !Files.exists(file)) {
                 this.patients = new ArrayList<>();
                 this.dirty = false;
                 return this.patients;
             }
-            content = Files.readString(path, StandardCharsets.UTF_8);
+            content = Files.readString(file, StandardCharsets.UTF_8);
         }
 
         JSONObject root = new JSONObject(content);
@@ -100,7 +111,7 @@ class PatientInfoFile {
     }
 
     public void savePatientsInfo() throws IOException {
-        if (rawJsonString) {
+        if (rawJsonString || file == null) {
             return;
         }
 
@@ -111,26 +122,44 @@ class PatientInfoFile {
             }
         }
 
-        Path targetPath = Path.of(source);
-        Path parent = targetPath.toAbsolutePath().getParent();
+        Path parent = file.toAbsolutePath().getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+
         Path tempFile = parent != null
                 ? Files.createTempFile(parent, "patients_", ".tmp")
                 : Files.createTempFile("patients_", ".tmp");
 
         try {
             Files.writeString(tempFile, root.toString(2), StandardCharsets.UTF_8);
-            Files.move(tempFile, targetPath, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(tempFile, file, StandardCopyOption.REPLACE_EXISTING);
             this.dirty = false;
         } finally {
             Files.deleteIfExists(tempFile);
         }
     }
 
-    // Save only when changes were made in memory
-    public  void saveAll() throws IOException {
+    public void saveAll() throws IOException {
         if (this.dirty) {
             savePatientsInfo();
         }
+    }
+
+    public boolean addPatient(Patient patient) {
+        if (patient == null || patient.getId() == null || patient.getId().isBlank()) {
+            return false;
+        }
+        if (this.patients == null) {
+            this.patients = new ArrayList<>();
+        }
+        if (searchPatientById(patient.getId()) != null) {
+            return false;
+        }
+
+        this.patients.add(patient);
+        this.dirty = true;
+        return true;
     }
 
     public List<Patient> searchPatientByName(String name) {

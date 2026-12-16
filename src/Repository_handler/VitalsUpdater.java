@@ -10,24 +10,24 @@ public class VitalsUpdater {
         this.records = Objects.requireNonNull(records, "records must not be null");
     }
 
-    private boolean updateVital(String patientId, Consumer<Vitals> updater) {
-        if (patientId == null) {
-            return false;
-        }
-        History history = records.get(patientId);
-        if (history == null || history.getVitals() == null) {
-            return false;
-        }
-        updater.accept(history.getVitals());
-        return true;
+   private boolean updateVital(String patientId, Consumer<Vitals> updater) {
+    if (patientId == null) {
+        return false;
+    }
+    History history = records.get(patientId);
+    if (history == null) {
+        return false;
     }
 
-    public boolean updateHeartRate(String patientId, Integer heartRate) {
-        if (heartRate == null) {
-            return false;
-        }
-        return updateVital(patientId, vitals -> vitals.setHeartRate(heartRate));
+    Vitals vitals = history.getVitals();
+    if (vitals == null) {
+        Vitals v=new Vitals.Builder().build();
+        history.setVitals(v);
     }
+
+    updater.accept(vitals);
+    return true;
+}
 
     public boolean updateTemperature(String patientId, Float temperature) {
         if (temperature == null) {

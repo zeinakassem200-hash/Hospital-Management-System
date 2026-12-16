@@ -2,13 +2,15 @@ package Repository_handler;
 import PatientHistory.*;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeSet;
 import java.util.function.Consumer;
+
+import DoctorInfo.DoctorAppointment;
 
 
 
 public class AppointmentUpdater {
     private final Map<String, History> records;
-
     public AppointmentUpdater(Map<String, History> records) {
         this.records = Objects.requireNonNull(records, "records must not be null");
     }

@@ -1,10 +1,10 @@
 package PatientHistory;
 import java.util.Objects;
-
+import java.util.UUID;
 
 
 public class Appointment implements Comparable<Appointment> {
-    private static int counter = 0;
+  
 
     private AppointmentStatus status;
     private Date date;
@@ -15,8 +15,14 @@ public class Appointment implements Comparable<Appointment> {
         this.status = status;
         this.date = date != null ? new Date(date) : null;
         this.doctor = doctor;
-        counter += 1;
-        this.id = Integer.toString(counter);
+        this.id = UUID.randomUUID().toString();
+    }
+     Appointment(String id,AppointmentStatus status, String date, Doctor doctor) {
+        this.id=id;
+        this.status = status;
+        this.date = date != null ? new Date(date) : null;
+        this.doctor = doctor;
+        this.id = UUID.randomUUID().toString();
     }
 
     public String getId() {
